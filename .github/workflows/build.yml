@@ -47,15 +47,20 @@ jobs:
             npx capacitor-assets generate --android
           fi
 
-      - name: Kunci Orientasi Layar & Mode Fullscreen Game
+      - name: Kunci Landscape, Fullscreen & Keep Screen On
         run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"
-          # Ganti "sensorLandscape" menjadi "portrait" jika ingin layar vertikal
+          # 1. Kunci layar mendatar (sensorLandscape)
           sed -i 's/<activity/<activity android:screenOrientation="sensorLandscape"/' "$MANIFEST"
           
-          # Sembunyikan status bar atas agar layar penuh saat bermain
+          # 2. Sembunyikan status bar (Fullscreen)
           STYLES="android/app/src/main/res/values/styles.xml"
           sed -i 's/<\/style>/<item name="android:windowFullscreen">true<\/item><\/style>/' "$STYLES"
+          
+          # 3. Jaga layar tetap menyala selama game dibuka (FLAG_KEEP_SCREEN_ON)
+          MAIN_ACT=$(find android/app/src/main/java -name "MainActivity.java")
+          sed -i 's/import android.os.Bundle;/import android.os.Bundle;\nimport android.view.WindowManager;/' "$MAIN_ACT"
+          sed -i 's/super.onCreate(savedInstanceState);/super.onCreate(savedInstanceState);\n        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);/' "$MAIN_ACT"
 
       - name: Generate Keystore Rilis Otomatis
         run: |
@@ -94,5 +99,5 @@ jobs:
         with:
           tag_name: v1.0.0-${{ github.run_number }}
           name: Rilis Monyet Gowes! v1.0.0 (Build #${{ github.run_number }})
-          body: "APK Rilis Monyet Gowes! dengan orientasi layar terkunci."
+          body: "APK Rilis Monyet Gowes! (Landscape, Fullscreen & Keep Screen On)."
           files: Monyet-Gowes-v1.0.0-release.apk
