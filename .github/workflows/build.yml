@@ -40,12 +40,22 @@ jobs:
           npx cap add android
           npx cap sync android
 
-      - name: Generate Icon & Splash Screen Otomatis (Jika Ada)
+      - name: Generate Icon & Splash Screen Otomatis
         run: |
           if [ -f "assets/icon.png" ] || [ -f "assets/splash.png" ]; then
             npm install -D @capacitor/assets
             npx capacitor-assets generate --android
           fi
+
+      - name: Kunci Orientasi Layar & Mode Fullscreen Game
+        run: |
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          # Ganti "sensorLandscape" menjadi "portrait" jika ingin layar vertikal
+          sed -i 's/<activity/<activity android:screenOrientation="sensorLandscape"/' "$MANIFEST"
+          
+          # Sembunyikan status bar atas agar layar penuh saat bermain
+          STYLES="android/app/src/main/res/values/styles.xml"
+          sed -i 's/<\/style>/<item name="android:windowFullscreen">true<\/item><\/style>/' "$STYLES"
 
       - name: Generate Keystore Rilis Otomatis
         run: |
@@ -73,7 +83,7 @@ jobs:
         run: |
           cp android/app/build/outputs/apk/release/app-release.apk Monyet-Gowes-v1.0.0-release.apk
 
-      - name: Simpan Keystore ke Artifacts (Cadangan Update)
+      - name: Simpan Keystore ke Artifacts
         uses: actions/upload-artifact@v4
         with:
           name: keystore-monyet-gowes
@@ -84,5 +94,5 @@ jobs:
         with:
           tag_name: v1.0.0-${{ github.run_number }}
           name: Rilis Monyet Gowes! v1.0.0 (Build #${{ github.run_number }})
-          body: "APK Rilis bertanda tangan untuk game Monyet Gowes! — Petualangan Sepeda Tropis."
+          body: "APK Rilis Monyet Gowes! dengan orientasi layar terkunci."
           files: Monyet-Gowes-v1.0.0-release.apk
