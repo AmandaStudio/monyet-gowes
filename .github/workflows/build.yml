@@ -34,6 +34,41 @@ jobs:
             cp "monyet-gowes_1_5QLKdj.html" www/index.html
           fi
 
+      - name: Sesuaikan Skala Layar Landscape Agar Tombol Tidak Terpotong
+        run: |
+          cat << 'EOF' > fix-viewport.js
+          const fs = require('fs');
+          let html = fs.readFileSync('www/index.html', 'utf8');
+
+          const styleFix = `
+          <style id="capacitor-landscape-fit">
+            html, body {
+              width: 100vw !important;
+              height: 100vh !important;
+              max-height: 100vh !important;
+              margin: 0 !important;
+              padding: 0 !important;
+              overflow: hidden !important;
+            }
+            /* Perkecil sedikit jarak & skala konten menu utama agar tombol bawah muat penuh di layar HP */
+            @media screen and (orientation: landscape) and (max-height: 500px) {
+              body {
+                zoom: 0.82;
+              }
+            }
+          </style>
+          `;
+
+          if (html.includes('</head>')) {
+            html = html.replace('</head>', styleFix + '\n</head>');
+          } else {
+            html = styleFix + html;
+          }
+
+          fs.writeFileSync('www/index.html', html);
+          EOF
+          node fix-viewport.js
+
       - name: Install dependencies & Tambah Platform Android
         run: |
           npm install
@@ -47,20 +82,17 @@ jobs:
             npx capacitor-assets generate --android
           fi
 
-      - name: Kunci Landscape, Fullscreen & Keep Screen On
+      - name: Kunci Landscape, Immersive Fullscreen & Keep Screen On
         run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"
-          # 1. Kunci layar mendatar (sensorLandscape)
           sed -i 's/<activity/<activity android:screenOrientation="sensorLandscape"/' "$MANIFEST"
           
-          # 2. Sembunyikan status bar (Fullscreen)
           STYLES="android/app/src/main/res/values/styles.xml"
-          sed -i 's/<\/style>/<item name="android:windowFullscreen">true<\/item><\/style>/' "$STYLES"
+          sed -i 's/<\/style>/<item name="android:windowFullscreen">true<\/item><item name="android:windowLayoutInDisplayCutoutMode">shortEdges<\/item><\/style>/' "$STYLES"
           
-          # 3. Jaga layar tetap menyala selama game dibuka (FLAG_KEEP_SCREEN_ON)
           MAIN_ACT=$(find android/app/src/main/java -name "MainActivity.java")
-          sed -i 's/import android.os.Bundle;/import android.os.Bundle;\nimport android.view.WindowManager;/' "$MAIN_ACT"
-          sed -i 's/super.onCreate(savedInstanceState);/super.onCreate(savedInstanceState);\n        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);/' "$MAIN_ACT"
+          sed -i 's/import android.os.Bundle;/import android.os.Bundle;\nimport android.view.View;\nimport android.view.WindowManager;/' "$MAIN_ACT"
+          sed -i 's/super.onCreate(savedInstanceState);/super.onCreate(savedInstanceState);\n        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);\n        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION);/' "$MAIN_ACT"
 
       - name: Generate Keystore Rilis Otomatis
         run: |
@@ -86,7 +118,7 @@ jobs:
 
       - name: Ubah Nama File APK Rilis
         run: |
-          cp android/app/build/outputs/apk/release/app-release.apk Monyet-Gowes-v1.0.0-release.apk
+          cp android/app/build/outputs/apk/release/app-release.apk Monyet-Gowes-v1.0.1-release.apk
 
       - name: Simpan Keystore ke Artifacts
         uses: actions/upload-artifact@v4
@@ -97,7 +129,7 @@ jobs:
       - name: Publikasikan APK ke GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.0-${{ github.run_number }}
-          name: Rilis Monyet Gowes! v1.0.0 (Build #${{ github.run_number }})
-          body: "APK Rilis Monyet Gowes! (Landscape, Fullscreen & Keep Screen On)."
-          files: Monyet-Gowes-v1.0.0-release.apk
+          tag_name: v1.0.1-${{ github.run_number }}
+          name: Rilis Monyet Gowes! v1.0.1 (Build #${{ github.run_number }})
+          body: "Perbaikan skala tampilan landscape agar tombol menu utama tidak terpotong & mode fullscreen penuh."
+          files: Monyet-Gowes-v1.0.1-release.apk
